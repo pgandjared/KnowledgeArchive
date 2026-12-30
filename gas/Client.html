@@ -1,0 +1,521 @@
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const labels = { done: '最近归档', preview: '待确认', pending: '待处理', duplicate: '重复跳过', error: '处理失败' };
+  const modes = { scan:'仅扫描来源', inspect:'仅预览这篇文档', revise:'用新版提示词重新预览', preview: '预览新文档（Dry Run）', archive: '立即增量整理（单批）', approve: '归档这篇笔记', retry: '重试失败项' };
+  const colors = { '01': '#55a583', '02': '#ce9358', '03': '#738dd6', '04': '#997ac8', '05': '#e37b61', '99': '#99a39d' };
+  const filter = { q: '', top: '', sub: '', status: 'done' };
+  let info, displayCount = 0, serial = 0, paneSerial = 0, prevScroll = 0, pollTimer, searchTimer, toastTimer;
+  let localRun = false, remoteRun = false, paneHistory = false, pendingAction, theme = '', mathReady;
+  const api = (method, ...args) => new Promise((resolve, reject) => {
+    if (!window.google?.script?.run) return reject(new Error('请通过已部署的 GAS Web App 地址打开。'));
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
+  });
+  const message = err => (err?.message || '连接失败，请刷新后重试。').replace(/^(?:Exception|Error):\s*/, '');
+  function icon(name) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const u = document.createElementNS(s.namespaceURI, 'use');
+    u.setAttribute('href', '#i-' + name);
+    s.setAttribute('class', 'ico');
+    s.setAttribute('aria-hidden', 'true');
+    s.append(u);
+    return s;
+  }
+  function link(text, href, cls) {
+    const a = el('a', cls || 'btn', text);
+    if (/^https:\/\/docs\.google\.com\/(?:document|spreadsheets)\/d\/[\w-]+\/edit$/.test(href)) a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.append(icon('link'));
+    return a;
+  }
+  function action(text, handler, cls) {
+    const button = el('button', cls || 'btn', text);
+    button.onclick = handler;
+    return button;
+  }
+  function toast(text) {
+    $('toast').textContent = text;
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').hidden = true, 3600);
+  }
+  function setTheme(next) {
+    theme = next;
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    const title = '当前主题' + ({ dark: '为深色', light: '为浅色' }[next] || '跟随系统');
+    $('theme').title = title + '，点击切换';
+    $('theme').setAttribute('aria-label', $('theme').title);
+    try { localStorage.setItem('ka-theme', theme); } catch (_) {}
+  }
+  try { theme = localStorage.getItem('ka-theme') || ''; } catch (_) {}
+  setTheme(theme);
+  $('theme').onclick = () => {
+    setTheme(({ '': 'dark', 'dark': 'light', 'light': '' })[theme] || '');
+    toast($('theme').title.split('，')[0]);
+  };
+  function dateText(time, long) {
+    if (!time || !Number.isFinite(Date.parse(time))) return '';
+    const options = { timeZone: info?.zone || 'Asia/Shanghai', month: '2-digit', day: '2-digit' };
+    if (long) Object.assign(options, { year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    try { return new Intl.DateTimeFormat('zh-CN', options).format(new Date(time)); }
+    catch (_) { return String(time).slice(0, 10); }
+  }
+  function badge(item) {
+    const row = el('span', 'tagline');
+    const tag = el('span', 'category');
+    const dot = el('span', 'dot');
+    const prefix = item.category.slice(0, 2);
+    dot.style.setProperty('--shade', colors[prefix] || (prefix ? 'hsl(' + (Number(prefix) * 137 % 360) + ',44%,56%)' : '#99a39d'));
+    tag.append(dot, item.category.replace(/^\d+_/, '') || labels[item.status]);
+    row.append(tag);
+    if (item.sub) row.append(' / ', el('span', 'ellipsis', item.sub.replace(/_/g, ' ')));
+    return row;
+  }
+  function tags(item, limit = 6) {
+    const nodes = el('span', 'chips');
+    item.tags.slice(0, limit).forEach(t => nodes.append(el('span', 'chip ellipsis', t)));
+    if (item.truncated) nodes.append(el('span', 'chip warn', '原文节选'));
+    if (item.warning) nodes.append(el('span', 'chip warn', '提取提示'));
+    return nodes.childNodes.length ? nodes : '';
+  }
+  function card(item) {
+    const b = action('', () => openNote(item.docId), 'card');
+    const row = el('span', 'row');
+    row.append(badge(item), el('time', '', dateText(item.at)));
+    b.append(row, el('span', 'card-title', item.title || '无标题文档'));
+    let detail = item.summary;
+    if (item.status === 'error') detail = item.error;
+    if (item.status === 'duplicate') detail = '副本 · ' + item.sourceTitle;
+    if (detail) b.append(el('span', 'summary' + (item.error ? ' error' : ''), detail));
+    b.append(tags(item, 3));
+    return b;
+  }
+  function empty(title, desc, option) {
+    const box = el('div', 'empty');
+    box.append(icon('book'), el('h3', '', title), el('p', '', desc));
+    if (option) box.append(option);
+    return box;
+  }
+  function emptyList() {
+    if (filter.q || filter.top) return empty('未找到匹配笔记', '试试其他关键词，或清除当前筛选。', action('清除筛选', () => selectStatus(filter.status), 'link'));
+    if (filter.status === 'done' && info.counts.preview) {
+      return empty('有笔记可供确认', '查看提炼结果后，可以逐篇归档。', action('查看待确认笔记', () => selectStatus('preview'), 'link'));
+    }
+    if (filter.status === 'done' && info.counts.pending) {
+      return empty('已发现待处理文档', '可以逐篇检查原标题，选择一篇尝试预览。', action('查看待处理文档', () => selectStatus('pending'), 'link'));
+    }
+    if (filter.status === 'done') {
+      return empty('还没有归档笔记', '可先查看来源清单，不读取正文或请求模型。', action('仅扫描来源', () => ask('scan'), 'link run'));
+    }
+    const text = {
+      done: '点击上方“预览新文档”，先看看拟定的标题、分类和摘要。',
+      preview: '新生成的预览会出现在这里。', pending: '当前已登记的文档都已处理。',
+      duplicate: '清洗后正文完全相同的来源会关联到同一篇主笔记。', error: '当前没有失败记录。'
+    }[filter.status];
+    return empty(({done:'还没有归档笔记', preview:'没有待确认笔记', pending:'没有待处理文档',
+      duplicate:'未发现重复文档', error:'运行正常'})[filter.status], text,
+      filter.status !== 'done' && action('返回已归档', () => selectStatus('done'), 'link'));
+  }
+  function renderCategories() {
+    const tablist = $('categories');
+    const tops = ['', ...Object.keys(info.categories).sort()];
+    const signature = JSON.stringify(tops);
+    if (tablist.dataset.signature !== signature) {
+      tablist.dataset.signature = signature;
+      tablist.replaceChildren();
+      tops.forEach(top => {
+        const button = action(top.replace(/^\d+_/, '') || '全部', () => {
+          if (filter.top === top) return;
+          filter.top = top;
+          filter.sub = '';
+          renderCategories();
+          loadPage();
+        }, 'tab');
+        button.dataset.top = top;
+        button.setAttribute('role', 'tab');
+        tablist.append(button);
+      });
+      const jump = $('categoryJump');
+      jump.hidden = tops.length <= 9;
+      jump.replaceChildren(...tops.map(t => new Option(t.replace(/^\d+_/, '') || '全部一级分类', t)));
+    }
+    $('categoryJump').value = filter.top;
+    for (const b of tablist.children) b.setAttribute('aria-selected', String(b.dataset.top === filter.top));
+    const select = $('subcategory');
+    const choices = info.categories[filter.top] || [];
+    select.hidden = !choices.length;
+    select.replaceChildren(new Option('全部二级分类', ''), ...choices.map(s => new Option(s.replace(/_/g, ' '), s)));
+    select.value = filter.sub;
+  }
+  function selectStatus(status) {
+    clearTimeout(searchTimer);
+    Object.assign(filter, { status, q: '', top: '', sub: '' });
+    $('search').value = '';
+    $('categories').scrollLeft = 0;
+    if (info) renderCategories();
+    loadPage();
+  }
+  function busy() {
+    document.querySelectorAll('.run').forEach(b => b.disabled = !info || localRun || remoteRun);
+  }
+  function showStatus(text, running = false, warning = false) {
+    const box = $('feedback');
+    box.hidden = !text;
+    box.classList.toggle('warning', warning);
+    box.replaceChildren();
+    if (running) box.append(el('span', 'spin'));
+    box.append(el('span', '', text));
+  }
+  function observe(state) {
+    clearTimeout(pollTimer);
+    const wasRunning = remoteRun;
+    remoteRun = !!state?.running;
+    busy();
+    if (localRun || remoteRun) {
+      if (remoteRun) showStatus(state.label + ' · 已处理 ' + state.processed + ' 篇，模型请求 ' + state.calls + ' 次', true);
+      pollTimer = setTimeout(async () => {
+        try { observe(await api('getRunStatus')); }
+        catch (_) { if (localRun || remoteRun) pollTimer = setTimeout(() => loadPage(), 5000); }
+      }, 4200);
+    } else if (wasRunning) {
+      showStatus(state?.label || '任务已结束。');
+      loadPage();
+    }
+  }
+  async function loadPage(more = false) {
+    const request = ++serial;
+    const list = $('cards');
+    $('more').disabled = true;
+    $('title').textContent = filter.q ? labels[filter.status] + ' · 搜索结果' : labels[filter.status];
+    $('retry').hidden = filter.status !== 'error';
+    document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === filter.status)));
+    if (!more) {
+      displayCount = 0;
+      $('total').textContent = '';
+      $('more').hidden = true;
+      list.replaceChildren(el('div', 'muted', '正在读取索引…'));
+    }
+    try {
+      const data = await api('getLibraryPage', { ...filter, offset: displayCount });
+      if (request !== serial) return;
+      info = data;
+      renderCategories();
+      Object.entries(info.counts).forEach(([key, n]) => { $('n-' + key).textContent = n; });
+      $('n-error').parentElement.classList.toggle('issue', !!info.counts.error);
+      $('scan').hidden = !info.scanning;
+      $('sheet').href = info.indexUrl;
+      $('sheet').hidden = false;
+      $('total').textContent = String(info.total);
+      if (!more) list.replaceChildren();
+      displayCount += info.items.length;
+      info.items.forEach(item => list.append(card(item)));
+      if (!displayCount) list.append(emptyList());
+      $('more').hidden = displayCount >= info.total;
+      $('retry').hidden = filter.status !== 'error' || !info.counts.error;
+      observe(info.state);
+    } catch (err) {
+      if (request !== serial) return;
+      if (more) toast(message(err));
+      else list.replaceChildren(empty('暂时无法读取', message(err), action('重新加载', () => loadPage(), 'link')));
+    } finally { if (request === serial) $('more').disabled = false; }
+  }
+  function openPane(title) {
+    prevScroll = window.scrollY;
+    $('paneTitle').textContent = title;
+    $('paneBody').replaceChildren(el('div', 'muted', '正在加载…'));
+    $('pane').hidden = false;
+    $('home').hidden = true;
+    window.scrollTo(0, 0);
+    $('back').focus({ preventScroll: true });
+    try { history.pushState({ ka: true }, ''); paneHistory = true; } catch (_) { paneHistory = false; }
+    return ++paneSerial;
+  }
+  function home() {
+    ++paneSerial;
+    $('home').hidden = false;
+    $('pane').hidden = true;
+    $('paneBody').replaceChildren();
+    window.scrollTo(0, prevScroll);
+    paneHistory = false;
+  }
+  function back() {
+    if (paneHistory) history.back();
+    else home();
+  }
+  window.addEventListener('popstate', () => { if (!$('pane').hidden) home(); });
+  $('back').onclick = back;
+  function categorySettings(settings) {
+    const section = el('section', 'log category-settings');
+    const header = el('div', 'row');
+    const status = el('p', 'muted');
+    const toggle = action('', async () => {
+      if (localRun || remoteRun || toggle.disabled) return;
+      toggle.disabled = true;
+      try {
+        const enabled = await api('setAutoCategory', !settings.autoCategory);
+        settings.autoCategory = enabled;
+        if (info) info.autoCategory = enabled;
+        paint();
+        toast(enabled ? '已开启自动扩展分类' : '已关闭，已有分类继续保留');
+      } catch (e) { toast(message(e)); }
+      finally { toggle.disabled = localRun || remoteRun; }
+    }, 'category-switch run');
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-label', '自动扩展分类');
+    function paint() {
+      toggle.setAttribute('aria-checked', String(settings.autoCategory));
+      toggle.textContent = settings.autoCategory ? '已开启' : '已关闭';
+      status.textContent = !settings.autoCategory ? '新笔记只用已有分类，未匹配的建议留在「待分类」。' :
+        settings.extraCategories.length >= settings.categoryLimit ? '已达扩展上限。新的分类建议会保留在「待分类」。' :
+        '优先复用已有分类。遇到新主题时自动增加一级或二级分类，不额外调用模型。';
+    }
+    paint();
+    header.append(el('strong', '', '自动扩展分类'), toggle);
+    section.append(header, status);
+    const extra = settings.extraCategories;
+    if (extra.length) {
+      const recent = extra.slice(-3).reverse().map(s => s.replace(/^\d+_/, '').replace('/', ' / '));
+      section.append(el('p', 'caption', '已新增 ' + extra.length + ' 项 · 最近新增 ' + recent.join('、')));
+    }
+    return section;
+  }
+  async function openLogs() {
+    const seq = openPane('运行记录与设置');
+    const body = $('paneBody');
+    try {
+      const settings = await api('getRecentRuns', true);
+      const entries = settings.entries;
+      if (seq !== paneSerial) return;
+      const row = el('div', 'row history-actions');
+      if (info) row.append(link('打开总索引表', info.indexUrl, 'link'), action('仅扫描来源', () => ask('scan'), 'link run'));
+      if (info?.counts.error) row.append(action('重试失败项', () => ask('retry'), 'btn run'));
+      body.replaceChildren(el('h2', '', '运行记录与设置'));
+      body.append(categorySettings(settings), row);
+      body.append(el('p', 'caption', '最近 12 批 · 统计以已扫描来源为准。点击首页统计数字可切换列表。'));
+      if (!entries.length) body.append(empty('暂无运行记录', '完成首次预览后可在这里查看处理结果。'));
+      for (const r of entries) {
+        const box = el('section', 'log');
+        const head = el('div', 'row');
+        head.append(el('strong', '', modes[r.mode] || r.mode), el('time', 'caption', dateText(r.at, true)));
+        box.append(head, el('p', '', [r.reason, r.trigger === 'daily' ? '每日任务' : '手动', r.seconds + ' 秒'].join(' · ')),
+          el('p', 'muted', '扫描 ' + r.scanned + '，登记 ' + r.added + '，预览 ' + r.preview + '，归档 ' + r.done +
+            '，重复 ' + r.duplicates + '，失败 ' + r.failures + '，模型请求 ' + r.calls + ' 次。'));
+        if (Number(r.scanErrors)) box.append(el('p', 'error', r.scanErrors + ' 个文件未能验证归属或目录，下轮全盘扫描会重查。'));
+        if (r.message) box.append(el('p', 'error', r.message));
+        body.append(box);
+      }
+      busy();
+    } catch (e) { if (seq === paneSerial) body.replaceChildren(empty('记录读取失败', message(e))); }
+  }
+
+  // 只在阅读含公式的笔记时加载固定版本。校验失败、网络不可达或语法错误时保留原文。
+  function loadMath() {
+    if (mathReady) return mathReady;
+    const base = 'https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.';
+    function asset(css, integrity) {
+      return new Promise((resolve, reject) => {
+        const item = el(css ? 'link' : 'script');
+        item.crossOrigin = 'anonymous';
+        item.integrity = 'sha384-' + integrity;
+        if (css) { item.rel = 'stylesheet'; item.href = base + 'css'; }
+        else item.src = base + 'js';
+        item.onload = resolve;
+        item.onerror = reject;
+        document.head.append(item);
+      });
+    }
+    mathReady = Promise.all([
+      asset(true, 'nlzWi9YwcXO4IOKWHnKc+U6Uh754Ql8KWUBUwJPgFpqCR0ChfpE448iLCZAkLg3z'),
+      asset(false, 'thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5')
+    ]).catch(e => { mathReady = undefined; throw e; });
+    return mathReady;
+  }
+  function rich(tag, text, cls) {
+    const block = el(tag, cls);
+    const tokens = String(text).split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g);
+    tokens.forEach((s, i) => {
+      if (!(i % 2)) { block.append(s); return; }
+      const size = s.startsWith('$$') ? 2 : 1;
+      const raw = el('span', 'math-raw', s);
+      raw.dataset.display = size === 2 ? '1' : '0';
+      raw.dataset.tex = s.slice(size, -size);
+      block.append(raw);
+    });
+    return block;
+  }
+  async function renderMath(container) {
+    const math = container.querySelectorAll('[data-tex]');
+    if (!math.length) return;
+    try {
+      await loadMath();
+      if (!container.isConnected) return;
+      for (const span of math) {
+        const original = span.textContent;
+        try {
+          window.katex.render(span.dataset.tex, span, { displayMode: span.dataset.display === '1',
+            throwOnError: true, trust: false, strict: 'ignore', maxExpand: 500, maxSize: 15 });
+          span.classList.remove('math-raw');
+        } catch (_) { span.textContent = original; }
+      }
+    } catch (_) { if (container.isConnected) toast('公式库暂时不可用，已保留 LaTeX 源码。'); }
+  }
+  function addTable(container, data) {
+    const wrap = el('div', 'table-wrap');
+    const table = el('table');
+    const head = el('thead'), body = el('tbody');
+    const tr = (cells, type) => {
+      const row = el('tr');
+      cells.forEach(s => row.append(rich(type, s)));
+      return row;
+    };
+    head.append(tr(data.headers, 'th'));
+    data.rows.forEach(cells => body.append(tr(cells, 'td')));
+    table.append(head, body);
+    wrap.append(table);
+    container.append(rich('h3', data.title), wrap);
+  }
+  function addBody(container, d) {
+    const conclusion = el('section', 'callout');
+    conclusion.append(el('h2', '', '一句话核心结论'), rich('p', d.summary));
+    container.append(conclusion, el('h2', '', '核心要点与规则'));
+    d.key_points.forEach((p, i) => container.append(rich('h3', (i + 1) + '. ' + p.heading), rich('p', p.content)));
+    if (d.examples.length) container.append(el('h2', '', '典型例句与例题'));
+    d.examples.forEach(p => container.append(rich('h3', p.title), rich('p', p.example), rich('p', p.explanation, 'muted')));
+    if (d.formulas.length) container.append(el('h2', '', '关键公式'));
+    d.formulas.forEach(p => container.append(rich('h3', p.name), rich('div', '$$' + p.latex + '$$', 'formula'), rich('p', p.explanation)));
+    if (d.tables.length) container.append(el('h2', '', '对比表格'));
+    d.tables.forEach(t => addTable(container, t));
+    for (const [label, items] of [['易错点', d.pitfalls], ['记忆口诀', d.mnemonics]]) {
+      if (!items.length) continue;
+      const list = el('ul');
+      items.forEach(s => list.append(rich('li', s)));
+      container.append(el('h2', '', label), list);
+    }
+  }
+  async function openNote(docId) {
+    const seq = openPane('笔记详情');
+    try {
+      const item = await api('getNoteDetail', docId);
+      if (seq !== paneSerial) return;
+      const box = el('article', 'detail');
+      const head = el('div', 'row');
+      head.append(badge(item), el('time', 'caption', dateText(item.at)));
+      box.append(head, rich('h1', item.title), tags(item));
+      if (item.suggestion) box.append(el('div', 'notice', '建议分类 · ' + item.suggestion));
+      if (item.error) box.append(el('div', 'notice warning', item.stage + ' · ' + item.error));
+      if (item.warning || item.truncated) box.append(el('div', 'notice warning',
+        [item.truncated && '原文过长，当前笔记由节选整理。', item.warning].filter(Boolean).join(' ')));
+      if (item.status === 'preview') {
+        $('paneTitle').textContent = '待确认 · 尚未创建归档文档';
+        if (item.canRevise) box.append(action(modes.revise, () => ask('revise', item.noteId), 'btn run more'));
+        box.append(action('确认并归档这篇笔记', () => ask('approve', item.noteId), 'btn primary run more'));
+      }
+      if (item.canPreview) box.append(action('仅预览这篇文档', () => ask('inspect', item.docId), 'btn primary run more'));
+      if (item.data) addBody(box, item.data);
+      else box.append(el('h2', '', '来源信息'), el('p', 'muted', item.excerpt || '尚未生成笔记，可先打开原文档。'));
+      box.append(el('div', 'source', '原始标题　' + item.sourceTitle));
+      if (item.promptVersion) box.append(el('p', 'caption', '提示词版本 ' + item.promptVersion));
+      const buttons = el('div', 'detail-actions');
+      buttons.append(link('查看原文档', item.url));
+      if (item.masterUrl) buttons.append(link('主来源', item.masterUrl));
+      if (item.archivedUrl) buttons.append(link('查看归档文档', item.archivedUrl, 'btn primary'));
+      box.append(buttons);
+      $('paneBody').replaceChildren(box);
+      busy();
+      renderMath(box);
+    } catch (e) {
+      if (seq === paneSerial) $('paneBody').replaceChildren(empty('无法打开笔记', message(e)));
+    }
+  }
+  function ask(mode, id) {
+    if (localRun || remoteRun || !info) return;
+    const batch = info.batch;
+    const desc = {
+      preview: '本批最多处理 ' + batch + ' 篇，只保存预览和去重结果，不创建归档文档。',
+      scan: '只把符合条件的来源 ID、标题、链接和时间登记到索引。不读取正文，不调用模型，也不创建归档文档。',
+      inspect: '仅对这篇待处理文档进行去重和预览，不创建归档文档。',
+      revise: '仅更新这篇待确认笔记。重新提炼成功后再切换预览，原文保持只读，不创建归档文档。',
+      archive: '本批最多处理 ' + batch + ' 篇。将优先归档待确认笔记，剩余名额直接整理新文档。已缓存的结果会复用。',
+      approve: '将核对原文并创建一份新的归档文档。若正文已经变化，将重新提炼并留在待确认列表。',
+      retry: '按原处理模式重试至多 ' + batch + ' 篇失败记录，正式任务可能会创建归档文档。'
+    };
+    $('confirmTitle').textContent = modes[mode];
+    $('confirmText').textContent = desc[mode] + (mode === 'scan' ? '' : '\n\n' +
+      (mode === 'revise' ? '将再次' : '首次提炼会') + '把标题和清洗后的正文或节选发送至配置的模型服务，可能产生费用。原文档只读。');
+    $('proceed').textContent = { scan:'开始扫描', inspect:'开始预览', revise:'重新预览这篇', preview:'开始预览', archive:'确认整理', approve:'确认归档', retry:'开始重试' }[mode];
+    pendingAction = { mode, id };
+    $('confirm').showModal();
+  }
+  async function run({ mode, id }) {
+    if (localRun || remoteRun) return;
+    localRun = true;
+    if (!$('pane').hidden) back();
+    prevScroll = 0;
+    window.scrollTo(0, 0);
+    showStatus('正在启动任务…', true);
+    observe({});
+    const method = { scan:'scanSources', inspect:'previewSource', revise:'revisePreview', preview: 'runPreviewBatch', archive: 'runArchiveBatch', retry: 'retryFailedBatch', approve: 'approvePreview' }[mode];
+    let next = filter.status;
+    try {
+      const r = await api(method, ...(id ? [id] : []));
+      if (r.busy) showStatus(r.message);
+      else {
+        const report = [r.stop_reason + ' · 预览 ' + r.preview_count + '，归档 ' + r.done_count +
+          '，重复 ' + r.duplicate_count + '，失败 ' + r.error_count + '。', r.message];
+        if (r.scan_errors) report.push('有 ' + r.scan_errors + ' 个文件未通过扫描检查，详见运行记录。');
+        if (r.added_categories?.length) report.push('新增分类 · ' + r.added_categories.join('、'));
+        if (r.category_warning) report.push(r.category_warning);
+        showStatus(report.filter(Boolean).join('\n'), false, !!(r.message || r.error_count || r.scan_errors || r.category_warning));
+        if (mode === 'scan') next = 'pending';
+        else if (r.preview_count || mode === 'revise') next = 'preview';
+        else if (r.done_count) next = 'done';
+        else if (r.error_count) next = 'error';
+        else if (r.duplicate_count) next = 'duplicate';
+      }
+    } catch (e) {
+      showStatus(message(e) + ' 请刷新并查看运行记录，确认进度后再试。', false, true);
+    } finally {
+      clearTimeout(pollTimer);
+      localRun = remoteRun = false;
+      busy();
+      selectStatus(next);
+    }
+  }
+  $('cancel').onclick = () => $('confirm').close();
+  $('proceed').onclick = () => { $('confirm').close(); run(pendingAction); };
+  $('preview').onclick = () => ask('preview');
+  $('archive').onclick = () => ask('archive');
+  $('retry').onclick = () => ask('retry');
+  $('logs').onclick = $('history').onclick = openLogs;
+  $('categoryJump').onchange = e => {
+    filter.top = e.target.value;
+    filter.sub = '';
+    renderCategories();
+    const current = $('categories').querySelector('[aria-selected="true"]');
+    if (current) current.scrollIntoView({ inline:'nearest', block:'nearest' });
+    loadPage();
+  };
+  $('subcategory').onchange = e => { filter.sub = e.target.value; loadPage(); };
+  $('refresh').onclick = () => loadPage();
+  $('more').onclick = () => loadPage(true);
+  $('search').oninput = e => {
+    if (e.isComposing) return;
+    clearTimeout(searchTimer);
+    ++serial;
+    filter.q = e.target.value.trim();
+    searchTimer = setTimeout(() => loadPage(), 310);
+  };
+  $('search').oncompositionend = () => $('search').oninput({ target: $('search') });
+  document.querySelectorAll('[data-status]').forEach(button => button.onclick = () => selectStatus(button.dataset.status));
+  loadPage();
+})();
+</script>

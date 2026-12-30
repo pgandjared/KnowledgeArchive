@@ -1,0 +1,36 @@
+# Local deployment settings and credentials
+.env
+.env.*
+.clasp*.json
+*.local.*
+local.properties
+credentials*.json
+client_secret*.json
+token*.json
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.dpapi
+Signing/
+Deployment.java
+
+# Build products, generated documents and screenshots
+build/
+node_modules/
+preview/
+Copy.html
+*.zip
+*.apk
+*.aab
+*.class
+*.dex
+*.log
+*.xlsx
+*.csv
+*.docx
+*.pdf
+*.tsv
+.DS_Store
+Thumbs.db

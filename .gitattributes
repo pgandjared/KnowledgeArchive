@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.gs text linguist-language=JavaScript
+*.ps1 text eol=crlf

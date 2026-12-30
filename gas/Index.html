@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>知识笔记库</title>
+  <style>
+    :root {
+      color-scheme:light;
+      --paper:#f5f6f2;--surface:#fff;--soft:#eef1ec;--ink:#1e302d;--muted:#65716e;
+      --line:#dfe5df;--brand:#166557;--brand-ink:#125b4e;--accent:#dff2e8;
+      --warn-bg:#fff2d8;--warn:#84521b;--error:#ab4333;--shadow:0 3px 14px #23362d05;
+      --radius:19px;--max:1100px;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    }
+    :root[data-theme="dark"]{
+      color-scheme:dark;
+      --paper:#111917;--surface:#1a2522;--soft:#25332f;--ink:#e6efeb;--muted:#a5b7b1;
+      --line:#30403a;--brand:#206f60;--brand-ink:#95dec1;--accent:#253e36;
+      --warn-bg:#3d301f;--warn:#f2c07f;--error:#ffa69a;--shadow:none;
+    }
+    @media(prefers-color-scheme:dark){
+      :root:not([data-theme]){
+        color-scheme:dark;
+        --paper:#111917;--surface:#1a2522;--soft:#25332f;--ink:#e6efeb;--muted:#a5b7b1;
+        --line:#30403a;--brand:#206f60;--brand-ink:#95dec1;--accent:#253e36;
+        --warn-bg:#3d301f;--warn:#f2c07f;--error:#ffa69a;--shadow:none;
+      }
+    }
+    *{box-sizing:border-box}
+    body,h1,h2,h3,h4,p{margin:0}
+    body{background:var(--paper);color:var(--ink);line-height:1.6;min-height:100vh;font-size:15px;overflow-wrap:anywhere}
+    button,input,select{font:inherit;color:inherit}
+    button,a,select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+    button,select{cursor:pointer}
+    button{padding:0;border:0;background:transparent}
+    a{color:var(--brand-ink);text-decoration:none}
+    button:disabled{cursor:default;opacity:.55}
+    :focus-visible{outline:3px solid #d99447;outline-offset:3px}
+    [hidden]{display:none!important}
+    .ico{flex:none;width:20px;height:20px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+    .tools,.brand,.row,.btn,.icon-btn,.tab,.tagline,.link,.search,.status-btn,.back,.choice{display:flex;align-items:center}
+    .row{justify-content:space-between;gap:10px}
+    .wrap{width:min(100% - 36px,var(--max));margin:auto}
+    .top{padding:calc(18px + env(safe-area-inset-top)) 0 18px}
+    .brand{gap:10px;font-size:21px;font-weight:720;letter-spacing:.02em}
+    .mark{width:36px;height:36px;flex:none}
+    .tools{gap:5px}
+    .icon-btn{justify-content:center;width:41px;height:41px;color:var(--muted);border-radius:14px}
+    .icon-btn:hover,.back:hover{background:var(--soft);color:var(--brand-ink)}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:23px;align-items:start;padding-bottom:calc(42px + env(safe-area-inset-bottom))}
+    .sidebar,.collection,article{min-width:0}
+    .overview{position:relative;isolation:isolate;overflow:hidden;color:#f4fff9;border-radius:22px;
+      background:linear-gradient(112deg,#143e36,#195546 67%,#246858);box-shadow:0 5px 12px #133d310c}
+    .art{width:170px;position:absolute;top:0;right:0;z-index:-1;pointer-events:none}
+    .total{display:flex;align-items:flex-start;flex-direction:column;width:100%;padding:18px 21px 13px;text-align:left}
+    .total small{display:flex;gap:3px;align-items:center;font-size:13px;color:#d6eee5;letter-spacing:.06em}
+    .total .ico,.link .ico,.tagline .ico{width:15px;height:15px}
+    .total strong{font-size:41px;line-height:1.22;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);margin:0 14px;border-top:1px solid #ffffff26;padding:8px 0 10px}
+    .status-btn{flex-direction:column;gap:0;border-radius:10px;padding:4px 1px;font-size:12px;color:#d2e6de}
+    .status-btn strong{font-size:19px;line-height:1.33;font-weight:620;color:white}
+    .status-btn[aria-pressed=true],.status-btn:hover{background:#ffffff19}
+    .status-btn[data-status=preview] strong{color:#f6d89c}
+    .status-btn[data-status=error].issue strong{color:#ffc5af}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .btn{justify-content:center;gap:7px;min-height:46px;border:1px solid var(--line);color:var(--brand-ink);
+      font-size:14px;font-weight:650;border-radius:14px;padding:9px;background:var(--surface);box-shadow:var(--shadow)}
+    .btn .ico{width:18px;height:18px}
+    .primary{color:#fff;background:var(--brand);border-color:transparent}
+    .btn:active,.card:active{transform:scale(.986)}
+    .btn:not(:disabled):hover,.card:hover{border-color:var(--brand-ink)}
+    .feedback,.notice{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin-top:12px;
+      border-radius:13px;background:var(--accent);padding:11px 13px;color:var(--brand-ink);white-space:pre-line}
+    .warning{color:var(--warn);background:var(--warn-bg)}
+    .muted,.caption{color:var(--muted)}
+    .caption{font-size:12px}
+    .link{gap:6px;font-size:13px;min-height:36px}
+    .run-link{display:none;margin-top:16px;padding:10px 4px;border-top:1px solid var(--line)}
+    .search{gap:10px;height:48px;padding:0 15px;color:var(--muted);background:var(--surface);
+      border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+    .search:focus-within{border-color:var(--brand-ink)}
+    .search input{min-width:0;flex:1;font-size:16px;border:0;padding:0;outline:none;color:var(--ink);background:none}
+    .search input::placeholder{font-size:14px;color:var(--muted)}
+    .tabs{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:14px 0 6px}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{flex:none;min-height:36px;padding:5px 14px;font-size:14px;border-radius:30px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+    .tab[aria-selected=true]{background:var(--ink);color:var(--paper);font-weight:600}
+    .sub{border-radius:10px;background:var(--surface);width:100%;border:1px solid var(--line);min-height:40px;margin-top:7px;padding:4px 10px}
+    .list-title{margin:9px 0 7px;min-height:39px}
+    .list-title h2{font-size:17px;display:flex;align-items:center;gap:9px}
+    .list-title h2 span+span{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+    .list-title .link{padding:4px 0}
+    .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+    .card{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:var(--radius);
+      padding:16px 17px;background:var(--surface);box-shadow:var(--shadow);transition:border-color .15s;min-width:0;width:100%}
+    .card .row{width:100%;gap:8px;font-size:12px;line-height:1.5}
+    .tagline{gap:6px;min-width:0;color:var(--muted);font-size:12px}
+    .category{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--brand-ink);font-weight:630}
+    .dot{width:8px;height:8px;background:var(--shade,#71af94);border-radius:50%;display:inline-block}
+    .ellipsis{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+    time{flex-shrink:0;color:var(--muted);font-variant-numeric:tabular-nums}
+    .card-title{font-size:17px;margin-top:9px;font-weight:680;letter-spacing:.005em;line-height:1.55}
+    .summary{font-size:14px;line-height:1.68;color:var(--muted);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;max-width:100%}
+    .chip{padding:3px 9px;max-width:100%;font-size:12px;color:var(--muted);border-radius:8px;background:var(--soft)}
+    .chip.warn{background:var(--warn-bg);color:var(--warn)}
+    .more{margin:18px auto;border-radius:40px;padding-inline:27px}
+    .empty{text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);padding:32px 18px}
+    .empty .ico{width:32px;height:32px;color:var(--brand-ink);margin-bottom:10px}
+    .empty p{font-size:14px;color:var(--muted);max-width:30em;margin:6px auto 0}
+    .empty .link{margin:10px auto 0}
+    .spin{display:inline-block;flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);border-right-color:transparent;animation:rotate .8s linear infinite;margin:3px 0}
+    @keyframes rotate{to{transform:rotate(360deg)}}
+    .pane{max-width:800px;padding:0 0 calc(40px + env(safe-area-inset-bottom))}
+    .pane-head{position:sticky;top:0;z-index:2;min-height:62px;padding:calc(7px + env(safe-area-inset-top)) 0 7px;background:var(--paper)}
+    .back{gap:4px;min-height:42px;padding-right:12px;border-radius:10px;color:var(--brand-ink);font-weight:600}
+    .detail,.log{padding:22px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--line)}
+    .detail h1{font-size:clamp(22px,4vw,30px);line-height:1.45;margin-top:13px}
+    .detail h2{font-size:19px;margin:28px 0 12px}
+    .detail h3{font-size:16px;margin:17px 0 6px}
+    .detail p,.detail li{font-size:16px;line-height:1.9;white-space:pre-wrap}
+    .detail p+p{margin-top:6px}
+    .detail ul{padding-left:1.25em;margin:5px 0}
+    .detail li::marker{color:var(--brand-ink)}
+    .callout{padding:16px;margin-top:20px;border-radius:15px;background:var(--accent)}
+    .callout h2{font-size:14px;letter-spacing:.05em;margin:0 0 6px;color:var(--brand-ink)}
+    .formula,.katex-display,.table-wrap{overflow-x:auto;overflow-y:hidden;max-width:100%}
+    .formula{padding:10px;border-radius:12px;background:var(--soft);margin:10px 0}
+    .katex-display{padding:4px 0;display:block;white-space:nowrap}
+    .detail .katex{font-size:1.1em}
+    .math-raw{font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap}
+    .table-wrap{border:1px solid var(--line);border-radius:10px;margin:11px 0}
+    table{font-size:14px;line-height:1.7;border-collapse:collapse;width:100%;text-align:left}
+    th,td{padding:9px 13px;min-width:92px;border-bottom:1px solid var(--line)}
+    th{color:var(--brand-ink);background:var(--soft)}
+    tr:last-child td{border-bottom:0}
+    .source{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+    .detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .detail-actions>*{flex:auto}
+    .log{margin-top:10px;padding:17px}
+    .log p{margin-top:7px;font-size:14px}
+    .category-settings{padding-top:10px;margin-top:16px}
+    .category-settings p{margin-top:3px}
+    .category-settings .caption{font-size:12px;margin-top:9px}
+    .category-switch{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;flex:none;color:var(--muted)}
+    .category-switch::after{content:"";width:40px;height:24px;border-radius:20px;
+      background:radial-gradient(circle at 12px 12px,#fff 0 8px,transparent 9px),var(--muted)}
+    .category-switch[aria-checked=true]{color:var(--brand-ink);font-weight:600}
+    .category-switch[aria-checked=true]::after{background:radial-gradient(circle at 28px 12px,#fff 0 8px,transparent 9px),var(--brand)}
+    .error{color:var(--error)}
+    .history-actions{margin:15px 0}
+    dialog{position:fixed;max-width:min(398px,100% - 32px);width:100%;margin:auto;border:1px solid var(--line);
+      padding:23px;border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:0 15px 70px #071f1930}
+    dialog::backdrop{background:#071f1975;backdrop-filter:blur(3px)}
+    dialog p{color:var(--muted);font-size:15px;line-height:1.8;margin:11px 0 18px;white-space:pre-line}
+    dialog h2{font-size:19px}
+    .toast{position:fixed;z-index:9;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+      width:max-content;max-width:90%;border-radius:14px;padding:11px 17px;background:var(--ink);color:var(--paper);box-shadow:var(--shadow)}
+    @media(min-width:760px){
+      .wrap{width:min(100% - 64px,var(--max))}
+      .layout{grid-template-columns:310px minmax(0,1fr);gap:30px}
+      .sidebar{position:sticky;top:24px}
+      .run-link{display:flex}
+      .top{padding:28px 0}
+      .detail{padding:38px 42px}
+      .card{padding:21px}
+      .card-title{font-size:18px}
+      .total{padding-top:23px}
+      .list-title{margin:13px 0 12px}
+      .sub{width:auto;max-width:100%}
+    }
+    @media(max-width:480px){
+      .tabs{gap:5px}
+      .tab{padding:5px 8px;min-height:38px;font-size:13px}
+    }
+    @media(max-width:360px){
+      .wrap{width:calc(100% - 24px)}
+      .actions{gap:7px}
+      .btn{font-size:13px;padding:8px 5px;gap:4px}
+      .detail{padding:16px}
+      .art{width:146px}
+    }
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2-6L3 8m0-5v5h5m4-1v5l3 2"/></symbol>
+      <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 3a9 9 0 0 0 0 18Z"/></symbol>
+      <symbol id="i-preview" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9m-1-8H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5C19 4 15 4 12 7Zm0 0v13"/></symbol>
+    </defs>
+  </svg>
+  <div class="wrap" id="home">
+    <header class="top row">
+      <h1 class="brand">
+        <svg viewBox="0 0 40 40" class="mark" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#1a6152"/>
+          <path d="M8 11q7-2 12 2 5-4 12-2v17q-7-2-12 2-5-4-12-2Z" fill="#d4efdd"/>
+          <path d="M20 13v17" stroke="#1a6152" stroke-width="1.6"/>
+          <path d="M24 8h5v11l-2.5-2-2.5 2Z" fill="#f3bd72"/>
+        </svg>知识笔记库
+      </h1>
+      <div class="tools">
+        <button id="theme" class="icon-btn" aria-label="切换主题" title="切换主题"><svg class="ico"><use href="#i-theme"/></svg></button>
+        <button id="history" class="icon-btn" aria-label="运行记录与设置" title="运行记录与设置"><svg class="ico"><use href="#i-clock"/></svg></button>
+      </div>
+    </header>
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="overview" aria-label="已扫描的原文档统计">
+          <svg class="art" viewBox="0 0 180 106" aria-hidden="true">
+            <g fill="none" stroke="#9bdbb9" opacity=".18">
+              <ellipse cx="108" cy="44" rx="90" ry="28" transform="rotate(-31 108 44)"/>
+              <ellipse cx="112" cy="45" rx="102" ry="41" transform="rotate(-31 112 45)"/>
+            </g>
+            <g stroke-linejoin="round" stroke-linecap="round">
+              <path d="m43 66 44-26 60 17-45 28Z" fill="#c58c55" stroke="#efc891" stroke-width="2"/>
+              <path d="m43 66 59 17 45-26v9l-45 26-59-17Z" fill="#ebd9b8"/>
+              <path d="M43 66l59 17v9L43 75Z" fill="#ebb777"/>
+              <path d="m51 54 45-26 57 17-45 28Z" fill="#7fb69e"/>
+              <path d="m51 54 57 17 45-26v9l-45 26-57-17Z" fill="#e4f2dd"/>
+              <path d="m51 54 57 17v9L51 63Z" fill="#90bda4"/>
+              <path d="m51 54 57 17 45-26m-102 18 57 17 45-26" fill="none" stroke="#b8e1ca" stroke-width="1.6"/>
+              <path d="m45 45 46-26 58 16-46 28v9L45 54Z" fill="#6da58f"/>
+              <path d="m103 63 46-28v9l-46 28Z" fill="#f5e9cf"/>
+              <path d="m45 45 46-27 58 17-46 28Z" stroke="#d4e4c7" stroke-width="1.4" fill="#cde4c9"/>
+              <path d="m81 24 57 17m-51-7 26 8m-32-4 17 5" fill="none" stroke="#6da58f" stroke-width="1.6"/>
+              <path d="m122 55 8-5 10 9-7 1-1 6Z" fill="#efb86c"/>
+              <path d="M39 23v10m-5-5h10m105-12v7m-3.5-3.5h7" stroke="#efcd92" stroke-width="2"/>
+            </g>
+          </svg>
+          <button class="total" data-status="done" aria-pressed="true">
+            <small>已归档笔记 <svg class="ico"><use href="#i-next"/></svg></small><strong id="n-done">—</strong>
+          </button>
+          <div class="stats">
+            <button class="status-btn" data-status="preview"><strong id="n-preview">—</strong>待确认</button>
+            <button class="status-btn" data-status="pending"><strong id="n-pending">—</strong>待处理</button>
+            <button class="status-btn" data-status="duplicate"><strong id="n-duplicate">—</strong>重复跳过</button>
+            <button class="status-btn" data-status="error"><strong id="n-error">—</strong>失败</button>
+          </div>
+        </section>
+        <div class="actions">
+          <button class="btn run" id="preview" title="预览新文档（Dry Run）" aria-label="预览新文档（Dry Run）" disabled><svg class="ico"><use href="#i-preview"/></svg>预览新文档</button>
+          <button class="btn primary run" id="archive" title="立即增量整理（单批）" aria-label="立即增量整理（单批）" disabled><svg class="ico"><use href="#i-archive"/></svg>立即增量整理</button>
+        </div>
+        <div id="feedback" class="feedback" role="status" hidden></div>
+        <div id="scan" class="caption" style="margin-top:9px" hidden>统计仅含已扫描来源，下一批会继续扫描。</div>
+        <div class="run-link row">
+          <a class="link" id="sheet" target="_blank" rel="noopener noreferrer" hidden>总索引表<svg class="ico"><use href="#i-link"/></svg></a>
+          <button class="link" id="logs">运行记录<svg class="ico"><use href="#i-next"/></svg></button>
+        </div>
+      </aside>
+      <section class="collection" aria-label="笔记列表">
+        <label class="search">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <input type="search" id="search" placeholder="搜索标题、标签、摘要或正文" aria-label="搜索当前状态的笔记" maxlength="80" autocomplete="off" enterkeyhint="search">
+        </label>
+        <div id="categories" class="tabs" role="tablist" aria-label="一级分类"></div>
+        <select id="categoryJump" class="sub" aria-label="快速选择一级分类" hidden></select>
+        <select class="sub" id="subcategory" aria-label="二级分类" hidden></select>
+        <div class="row list-title">
+          <h2><span id="title">最近归档</span><span id="total"></span></h2>
+          <div class="tools">
+            <button class="link run" id="retry" hidden>重试失败项</button>
+            <button class="icon-btn" id="refresh" title="刷新列表" aria-label="刷新列表"><svg class="ico"><use href="#i-refresh"/></svg></button>
+          </div>
+        </div>
+        <div class="cards" id="cards" aria-live="polite"></div>
+        <button class="btn more" id="more" hidden>加载更多</button>
+      </section>
+    </main>
+  </div>
+  <section class="wrap pane" id="pane" hidden>
+    <header class="pane-head row">
+      <button class="back" id="back"><svg class="ico"><use href="#i-back"/></svg>返回笔记库</button>
+      <span class="caption" id="paneTitle"></span>
+    </header>
+    <div id="paneBody"></div>
+  </section>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="actions">
+      <button class="btn" id="cancel">取消</button>
+      <button class="btn primary" id="proceed">继续</button>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <?!= clientScript_(); ?>
+</body>
+</html>

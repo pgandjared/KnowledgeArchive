@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">知识笔记库</string>
+    <string name="choose_browser">选择浏览器</string>
+    <string name="choose_another">用其他浏览器打开</string>
+    <string name="help">登录帮助</string>
+    <string name="help_text">请联网并使用部署知识库的 Google 账号。\n\n如果提示无权访问，请选择一个只登录该账号的浏览器，或复制网址，在无痕窗口中打开并登录。\n\n浏览和预览不会自动确认归档。</string>
+    <string name="unavailable">找不到可用浏览器</string>
+    <string name="unavailable_text">请先安装或启用能打开 HTTPS 网页的浏览器，然后重试。也可以复制知识库网址，在浏览器中打开。</string>
+    <string name="copy_url">复制网址</string>
+    <string name="copied">已复制知识库网址</string>
+    <string name="retry">重试</string>
+    <string name="close">关闭</string>
+    <color name="forest">#1A6152</color>
+    <style name="LibraryTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/forest</item>
+        <item name="android:statusBarColor">@color/forest</item>
+        <item name="android:navigationBarColor">@color/forest</item>
+        <item name="android:colorAccent">@color/forest</item>
+    </style>
+</resources>
