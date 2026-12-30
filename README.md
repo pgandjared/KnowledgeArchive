@@ -12,8 +12,9 @@
   <a href="#部署准备"><strong>从零部署</strong></a> ·
   <a href="#模型配置">配置 DeepSeek</a> ·
   <a href="#第一篇笔记">试用一篇</a> ·
-  <a href="android/README.md">构建 Android 版</a> ·
-  <a href="#常见问题">常见问题</a>
+  <a href="https://github.com/pgandjared/KnowledgeArchive/releases/latest/download/KnowledgeArchive.apk"><strong>下载 Android APK</strong></a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="LICENSE">MIT 许可</a>
 </p>
 
 <p align="center">
@@ -35,6 +36,10 @@
 
 > [!IMPORTANT]
 > **第一次请先扫描，再选一篇无敏感信息的文档试用。** 扫描覆盖本人拥有的所有未删除的原生 Google 文档，包括与学习无关的文件。扫描不向模型发送正文。首次提炼会将原标题、清洗后的正文或节选发给所配置的模型服务，可能产生费用。批量整理还可能直接归档未预览的文档。
+
+**Android 快速安装**　[下载通用 APK](https://github.com/pgandjared/KnowledgeArchive/releases/latest/download/KnowledgeArchive.apk) · [版本说明与校验文件](https://github.com/pgandjared/KnowledgeArchive/releases/latest) · [安装指南](android/README.md)
+
+已有自己的 Web App？安装后粘贴以 `/exec` 结尾的完整网址，点「保存并打开」。没有网址就先完成下方第 1–7 步。通用 APK 不含共享后端、账号或模型密钥，无需自己编译。
 
 **进阶使用**　[发布手机网页](#发布手机网页) · [批量整理与分类](#批量整理与分类) · [参数与定时任务](#参数与定时任务) · [索引与维护](#索引与维护)
 
@@ -139,7 +144,13 @@ DeepSeek 使用 OpenAI 兼容协议。这里的 `json` 由脚本转换为请求�
 
 - **iPhone** 用 Safari 打开网页，点「分享 → 添加到主屏幕」。[Apple 操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
 - **Android** 用 Chrome 打开网页，点右上角菜单，选「添加到主屏幕」或「创建快捷方式」。[Chrome 操作说明](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=zh-Hans)
-- **可选 APK** 需要 Android 6.0 或更高版本。参照 [Android 构建与签名指南](android/README.md)，把 `/macros/s/` 与 `/exec` 之间的部署 ID 传给构建脚本。安装包通过浏览器打开同一个私有网页，使用时仍需联网。请勿上传个人安装包和签名文件。
+
+### 安装 Android 通用版
+
+1. 在 Android 6.0 或更高版本的手机上[下载 KnowledgeArchive.apk](https://github.com/pgandjared/KnowledgeArchive/releases/latest/download/KnowledgeArchive.apk)，核对[发布页与校验文件](https://github.com/pgandjared/KnowledgeArchive/releases/latest)后安装。请勿下载成 Source code 压缩包。
+2. 首次打开时粘贴第 7 步的完整 Web App 网址，点 **保存并打开**。应用只接受正式的 `https://script.google.com` 部署链接。请使用自己部署的地址，不要输入密码、API Key 或单独的部署 ID。
+3. 在浏览器中登录部署者账号。以后从桌面重新启动会使用已保存的地址。从浏览器返回应用，可以「更换地址」或「清除地址」。支持桌面快捷方式的手机也可以长按图标更换地址。
+4. 清除地址只移除本机配置，云端笔记和浏览器登录状态保持不变。换用其他浏览器、从旧版升级、校验安装包和自行构建请看 [Android 指南](android/README.md)。
 
 ## 第一篇笔记
 

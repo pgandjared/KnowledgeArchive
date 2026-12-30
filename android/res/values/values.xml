@@ -1,21 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">知识笔记库</string>
+    <string name="connect">连接你的知识库</string>
+    <string name="change">更换地址</string>
+    <string name="web_address">Web App 地址</string>
+    <string name="hint">https://script.google.com/macros/s/…/exec</string>
+    <string name="save_open">保存并打开</string>
+    <string name="saved">已保存知识库地址</string>
+    <string name="destination">script.google.com/…%1$s/exec</string>
+    <string name="open">打开知识库</string>
+    <string name="forget">清除地址</string>
+    <string name="forget_title">清除本机保存的地址？</string>
+    <string name="forget_text">下次打开时需要重新填写网址。Google 云端的原文、笔记和索引都会保留，浏览器登录状态不变。</string>
+    <string name="privacy">只粘贴你自己部署的正式网址。地址保存在这台设备的应用内，打开时交给浏览器。无需输入 API Key 或 Google 密码。</string>
+    <string name="tip_title">在哪里找到地址？</string>
+    <string name="tip_body">在 Apps Script 中打开「部署 → 管理部署」，复制「Web 应用」下以 /exec 结尾的网址。</string>
+    <string name="read_guide">查看 GitHub 部署教程 ↗</string>
+    <string name="required">请粘贴 Web App 地址。</string>
+    <string name="invalid">请输入完整的 https://script.google.com 正式部署网址，以 /exec 结尾。请勿使用 /dev、附加参数或部署 ID。</string>
     <string name="choose_browser">选择浏览器</string>
     <string name="choose_another">用其他浏览器打开</string>
     <string name="help">登录帮助</string>
-    <string name="help_text">请联网并使用部署知识库的 Google 账号。\n\n如果提示无权访问，请选择一个只登录该账号的浏览器，或复制网址，在无痕窗口中打开并登录。\n\n浏览和预览不会自动确认归档。</string>
+    <string name="help_text">请联网并在浏览器中登录部署知识库的 Google 账号。确认网页的执行身份为「我」，访问权限为「仅限我自己」。\n\n如果提示无权访问，可换用只登录部署者账号的浏览器，或复制已保存的网址到无痕窗口打开。\n\n保存地址不会验证部署是否有效。若地址填错，返回应用即可更换。</string>
     <string name="unavailable">找不到可用浏览器</string>
-    <string name="unavailable_text">请先安装或启用能打开 HTTPS 网页的浏览器，然后重试。也可以复制知识库网址，在浏览器中打开。</string>
+    <string name="unavailable_text">请安装或启用能打开 HTTPS 网页的浏览器，然后重试。也可以复制已保存的网址，手动在浏览器中打开。</string>
     <string name="copy_url">复制网址</string>
     <string name="copied">已复制知识库网址</string>
     <string name="retry">重试</string>
     <string name="close">关闭</string>
     <color name="forest">#1A6152</color>
+    <color name="canvas">#F4F6F2</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="surface">#E3F1E9</color>
+    <color name="ink">#142F29</color>
+    <color name="secondary">#49635B</color>
+    <color name="link">#126451</color>
+    <color name="border">#CAD9D0</color>
+    <color name="danger">#A83422</color>
     <style name="LibraryTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/forest</item>
-        <item name="android:statusBarColor">@color/forest</item>
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@color/canvas</item>
         <item name="android:navigationBarColor">@color/forest</item>
-        <item name="android:colorAccent">@color/forest</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/link</item>
+    </style>
+    <style name="Body">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+        <item name="android:textColor">@color/secondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LinkButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/link</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="PrimaryButton" parent="@style/LinkButton">
+        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:background">@drawable/primary</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 </resources>

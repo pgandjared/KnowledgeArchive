@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="edit" android:enabled="true"
+        android:icon="@drawable/ic_edit" android:shortcutShortLabel="@string/change">
+        <intent android:action="app.knowledgearchive.personal.EDIT"
+            android:targetPackage="app.knowledgearchive.personal"
+            android:targetClass="app.knowledgearchive.personal.LibraryActivity" />
+    </shortcut>
     <shortcut android:shortcutId="choose_browser" android:enabled="true"
         android:icon="@drawable/ic_browser" android:shortcutShortLabel="@string/choose_browser"
         android:shortcutLongLabel="@string/choose_another">

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true" android:fillViewport="true"
+    android:background="@color/canvas">
+    <LinearLayout android:id="@+id/content" android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal" android:gravity="center_vertical"
+        android:padding="22dp" android:focusableInTouchMode="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:layout_width="42dp" android:layout_height="42dp"
+                android:importantForAccessibility="no" android:src="@mipmap/ic_launcher" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:text="@string/app_name"
+                android:textSize="19sp" android:textColor="@color/ink" android:textStyle="bold" />
+        </LinearLayout>
+        <TextView android:id="@+id/title" style="@style/Body"
+            android:layout_marginTop="28dp" android:layout_marginBottom="18dp"
+            android:textSize="26sp" android:textStyle="bold" android:textColor="@color/ink" />
+        <LinearLayout android:id="@+id/form" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="@drawable/card" android:padding="18dp">
+                <TextView style="@style/Body" android:text="@string/web_address"
+                    android:labelFor="@+id/address" android:textColor="@color/ink" android:textStyle="bold" />
+                <EditText android:id="@id/address" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:minHeight="58dp"
+                    android:layout_marginTop="10dp" android:background="@drawable/field"
+                    android:padding="12dp" android:inputType="textUri|textNoSuggestions"
+                    android:importantForAutofill="no" android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                    android:singleLine="true" android:textDirection="ltr"
+                    android:textSize="15sp" android:textColor="@color/ink"
+                    android:textColorHint="@color/secondary" android:hint="@string/hint" />
+                <TextView android:id="@+id/error" style="@style/Body"
+                    android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/danger" android:visibility="gone" />
+                <TextView style="@style/Body" android:layout_marginTop="12dp"
+                    android:text="@string/privacy" />
+                <Button android:id="@+id/save" style="@style/PrimaryButton"
+                    android:text="@string/save_open" />
+                <Button android:id="@+id/cancel" style="@style/LinkButton"
+                    android:text="@android:string/cancel" android:visibility="gone" />
+            </LinearLayout>
+            <TextView style="@style/Body" android:layout_marginTop="24dp"
+                android:text="@string/tip_title" android:textColor="@color/ink" android:textStyle="bold" />
+            <TextView style="@style/Body" android:layout_marginTop="6dp"
+                android:text="@string/tip_body" />
+            <Button android:id="@+id/guide" style="@style/LinkButton"
+                android:layout_marginTop="6dp" android:text="@string/read_guide" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/connected" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:visibility="gone" android:background="@drawable/card" android:padding="18dp">
+            <TextView android:id="@+id/destination" style="@style/Body"
+                android:textDirection="ltr" android:gravity="center" />
+            <Button android:id="@+id/open" style="@style/PrimaryButton" android:text="@string/open" />
+            <Button android:id="@+id/edit" style="@style/LinkButton" android:text="@string/change" />
+            <Button android:id="@+id/forget" style="@style/LinkButton" android:text="@string/forget"
+                android:textColor="@color/danger" />
+        </LinearLayout>
+        <Button android:id="@+id/help" style="@style/LinkButton" android:text="@string/help" />
+    </LinearLayout>
+</ScrollView>

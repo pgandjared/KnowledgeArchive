@@ -1,13 +1,9 @@
 param(
     [string]$Sdk,
-    [switch]$UnsignedOnly,
-    [string]$DeploymentId = $env:KA_DEPLOYMENT_ID
+    [switch]$UnsignedOnly
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if ($DeploymentId -cnotmatch '\A[A-Za-z0-9_-]{20,256}\z') {
-    throw 'Provide the Apps Script Web App deployment ID via -DeploymentId or KA_DEPLOYMENT_ID.'
-}
 if (!$Sdk) { $Sdk = $env:ANDROID_HOME }
 if (!$Sdk) { $Sdk = $env:ANDROID_SDK_ROOT }
 if (!$Sdk) { throw 'Set ANDROID_HOME or provide -Sdk with the path of your Android SDK.' }
@@ -30,16 +26,15 @@ $work = Join-Path $out ([Guid]::NewGuid().ToString('N'))
 $gen = Join-Path $work 'gen'
 $classes = Join-Path $work 'classes'
 $dex = Join-Path $work 'dex'
-foreach ($folder in @($gen,$classes,$dex)) { [IO.Directory]::CreateDirectory($folder) | Out-Null }
+$assets = Join-Path $work 'assets'
+foreach ($folder in @($gen,$classes,$dex,$assets)) { [IO.Directory]::CreateDirectory($folder) | Out-Null }
+Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'LICENSE') -Destination $assets
 $res = Join-Path $work 'resources.zip'
 $base = Join-Path $work 'base.apk'
 $unsigned = Join-Path $out 'aligned-unsigned.apk'
 Invoke-AndroidBuildStep $aapt @('compile','--dir', (Join-Path $PSScriptRoot 'res'),'-o',$res)
-Invoke-AndroidBuildStep $aapt @('link','-o',$base,'-I',$api,'--manifest',(Join-Path $PSScriptRoot 'AndroidManifest.xml'),'--java',$gen,'--no-auto-version',$res)
+Invoke-AndroidBuildStep $aapt @('link','-o',$base,'-I',$api,'--manifest',(Join-Path $PSScriptRoot 'AndroidManifest.xml'),'--java',$gen,'-A',$assets,'--no-auto-version',$res)
 if (!(Test-Path -LiteralPath $base)) { throw 'Resource linking failed' }
-# Keep the personal deployment address out of versioned source files.
-$deploymentSource = 'package app.knowledgearchive.personal; final class Deployment { static final String ID = "' + $DeploymentId + '"; }'
-[IO.File]::WriteAllText((Join-Path $gen 'Deployment.java'), $deploymentSource)
 $sources = @(Get-ChildItem -LiteralPath @($gen,(Join-Path $PSScriptRoot 'src')) -Recurse -File -Filter '*.java' | Select-Object -ExpandProperty FullName)
 Invoke-AndroidBuildStep 'javac.exe' (@('-encoding','UTF-8','-Xlint:-options','-source','8','-target','8','-bootclasspath',"$api;$stubs",'-g:none','-d',$classes) + $sources)
 $bytecode = @(Get-ChildItem -LiteralPath $classes -Recurse -File -Filter '*.class' | Select-Object -ExpandProperty FullName)
