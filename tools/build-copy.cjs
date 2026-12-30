@@ -8,6 +8,8 @@ const files = names.map(name => ({name, source:read('gas/'+name)}));
 const json = JSON.stringify(files).replace(/</g, '\\u003c').replace(/&/g,'\\u0026');
 const escape = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const inline = s => escape(s).replace(/`([^`]+)`/g,'<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+  .replace(/\[([^\]]+)\]\(((?:gas|android)\/[\w./-]*)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
   .replace(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g,'<a href="$2" rel="noopener noreferrer" target="_blank">$1 ↗</a>');
 function guide() {
   const html=[];
@@ -18,7 +20,9 @@ function guide() {
     if(next) html.push(next==='table'?'<div class="flow"><table>':'<'+next+'>');
     block=next;
   }
-  for (const line of read('README.md').split('\n')) {
+  // 只嵌入部署正文，离线复制页无需加载 GitHub 页首的截图和导航。
+  const guideText = read('README.md').split('<!-- guide:start -->').pop();
+  for (const line of guideText.split('\n')) {
     if (line.startsWith('|')) {
       if (line.startsWith('| ---')) continue;
       const tag=block==='table'?'td':'th';
